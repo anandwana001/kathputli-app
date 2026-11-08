@@ -31,7 +31,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
 - Server SDK: `agora-agents` for managed agent session startup
 - API routes: token generation, agent invite, chat, and stop routes live in `app/api`
-- Default agent config: Agora-managed STT, LLM, and TTS; `.env.local` contains only Agora project credentials
+- Default agent config: Gemini Live MLLM when `NEXT_GEMINI_API_KEY` is set, otherwise Agora-managed STT, LLM, and TTS
 
 ## Supported Modes
 
@@ -76,11 +76,12 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 The quickstart's call UI is replaced by a paper-cut Rajasthani puppet theatre. The RTC/RTM lifecycle in `LandingPage.tsx` and `ConversationComponent.tsx` is unchanged; only what they render changed.
 
 - `components/kathputli/ShowExperience.tsx`: the whole page. From `lg` up it is exactly one viewport (`h-dvh`, no page scroll): a compact header, then three columns (Your hands card · stage + lesson/showtime card + controls · Guru panel). The stage keeps its 1000:560 shape via `.kp-stage-box`/`.kp-stage-fit` (container query units in `app/globals.css`). Smaller screens stack and scroll. Rendered pre-show by `LandingPage` and live by `ConversationComponent`, which passes a `LiveShowSession` (`lib/show/types.ts`).
+- Decor: `Toran.tsx` (paper-cut bandhanwar of marigolds, mango leaves and mirror bells with two painted elephants, above the stage) and `Audience.tsx` (two rows of paper-cut villagers along the bottom of the page; they clap while `cheering`: during a performance, a gesture toast, or the first seconds after the curtains open). Both are decorative and `aria-hidden`.
 - `components/kathputli/stage/`: SVG stage (`StageScene.tsx` backdrop, fort, valance, curtains) in a 1000×560 coordinate space.
 - `components/kathputli/puppets/`: rigged Raja/Rani SVG puppets. `lib/show/puppet-pose.ts` holds the pose model and forward kinematics for the strings. `usePuppetPoses.ts` animates idle sway and, until hand tracking lands, lets the pointer drive each puppet (left half = Raja, right half = Rani).
 - `components/kathputli/GuruPanel.tsx`: transcript bubbles, voice orb, and typed messages sent with `AgoraVoiceAI.sendText`. The agent echoes sent text back as a user turn, so the local echo is dropped once it appears.
 - Paper look: `.paper-panel`, `.paper-btn`, `.paper-grain`, `.kp-*` in `app/globals.css`; SVG filters `#paper-edge` / `#paper-lift` and patterns in `components/kathputli/paper/Paper.tsx`.
-- `app/api/invite-agent/route.ts` uses the Kathputli Guru prompt and greeting.
+- `app/api/invite-agent/route.ts` uses the Kathputli Guru prompt and greeting. With `NEXT_GEMINI_API_KEY` set it starts the agent on **Gemini Live** via `agent.withMllm(new GeminiLive({...}))` (model `NEXT_GEMINI_MODEL`, default `gemini-3.1-flash-live-preview`; voice `NEXT_GEMINI_VOICE`, default `Charon`; `inputModalities: ['audio','text']` so the app's text notes reach the model; Agora VAD turn detection). On Gemini the Guru speaks proper Hindi: the instructions open and close with a Hindi-only rule (`GURU_PROMPT_HINDI`, Google's recommended way to fix the spoken language of native-audio Live models; there is no separate language parameter for them), and the greeting and failure lines are in Devanagari. The app's `[LESSON]`/`[PERFORMANCE]`/`[GESTURE]` notes stay in English; the model voices them in Hindi. Without the key it falls back to the quickstart's reseller STT → LLM → TTS cascade. The cascade keeps English because its TTS voice is English. Before starting a Gemini agent, `lib/gemini-preflight.ts` checks the key and model with Google (cached 10 min). If Gemini would reject them, the route returns 502 with the reason, and the client shows it above the stage. Otherwise the agent reports RUNNING but never speaks, and the browser only sees a bare "Conversation AI Engine Error" code. The response's `pipeline` field tells the client which one is running (used for the pipeline chip). Avoid the SDK's default `models/gemini-3.8-live`, which goes through a preview-only route.
 
 ### Hand tracking
 

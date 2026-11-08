@@ -583,7 +583,7 @@ export default function ConversationComponent({
       }}
       notice={
         agentJoinError
-          ? 'The Guru could not join this show. The stage still works, but the story may not.'
+          ? `The Guru could not join this show: ${agentJoinError}`
           : null
       }
       diagnostics={
@@ -595,7 +595,10 @@ export default function ConversationComponent({
             isOpen={isConnectionDetailsOpen}
             onToggle={() => setIsConnectionDetailsOpen((open) => !open)}
           />
-          <QuickstartPipelineMetrics metrics={agentMetrics} />
+          <QuickstartPipelineMetrics
+            metrics={agentMetrics}
+            pipeline={agoraData.pipeline}
+          />
         </>
       }
     >

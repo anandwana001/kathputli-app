@@ -16,6 +16,8 @@ import { SiteHeader } from './SiteChrome';
 import { Stage } from './stage/Stage';
 import { LessonCard } from './LessonCard';
 import { useHandTracking } from './useHandTracking';
+import { Audience } from './Audience';
+import { Toran } from './Toran';
 import { useLesson, type LessonMode } from './useLesson';
 
 const PRE_SHOW_MESSAGES: GuruMessage[] = [
@@ -203,6 +205,15 @@ export function ShowExperience({
 
   const curtainsOpen = live && (session!.agentConnected || curtainFallback);
 
+  // The crowd claps for a few seconds when the curtains first open.
+  const [curtainsJustOpened, setCurtainsJustOpened] = useState(false);
+  useEffect(() => {
+    if (!curtainsOpen) return;
+    setCurtainsJustOpened(true);
+    const id = setTimeout(() => setCurtainsJustOpened(false), 4000);
+    return () => clearTimeout(id);
+  }, [curtainsOpen]);
+
   const messages = session?.messages.length ? session.messages : PRE_SHOW_MESSAGES;
   const guruTurns = useMemo(() => messages.filter((m) => m.from === 'guru').length, [messages]);
   // The sun sinks behind the fort as the story goes on.
@@ -276,6 +287,9 @@ export function ShowExperience({
         <aside className="order-2 min-h-0 min-w-0 lg:order-1">{handsCard}</aside>
 
         <section aria-label="Puppet stage" className="order-1 flex min-h-0 min-w-0 flex-col gap-3 lg:order-2">
+          <div className="hidden h-[clamp(44px,7vh,72px)] shrink-0 sm:block">
+            <Toran />
+          </div>
           <div className="kp-stage-box flex min-h-0 flex-1 items-center justify-center">
             <div className="kp-stage-fit">
               <Stage
@@ -347,6 +361,11 @@ export function ShowExperience({
           />
         </aside>
       </main>
+
+      {/* The village audience watching from the front, below everything else. */}
+      <div className="relative z-0 -mt-2 h-[clamp(56px,10vh,110px)] shrink-0">
+        <Audience cheering={Boolean(activePerf) || Boolean(gestureToast) || curtainsJustOpened} />
+      </div>
 
       {children}
     </div>

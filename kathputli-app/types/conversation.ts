@@ -5,6 +5,7 @@ export interface AgoraTokenData {
   uid: string;
   channel: string;
   agentId?: string;
+  pipeline?: AgentPipeline;
 }
 
 export interface ClientStartRequest {
@@ -16,10 +17,14 @@ export interface StopConversationRequest {
   agent_id: string;
 }
 
+/** 'gemini-live': one speech-to-speech model; 'cascade': STT → LLM → TTS. */
+export type AgentPipeline = 'gemini-live' | 'cascade';
+
 export interface AgentResponse {
   agent_id: string;
   create_ts: number;
   state: string;
+  pipeline?: AgentPipeline;
 }
 
 export interface AgoraRenewalTokens {
@@ -33,5 +38,5 @@ export interface ConversationComponentProps {
   onTokenWillExpire: (uid: string) => Promise<AgoraRenewalTokens>;
   onEndConversation: () => void;
   /** The invite route failed; the session still renders so the viewer can retry or leave. */
-  agentJoinError?: boolean;
+  agentJoinError?: string | null;
 }

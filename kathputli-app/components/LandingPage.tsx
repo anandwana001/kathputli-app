@@ -67,12 +67,13 @@ export default function LandingPage() {
   const [error, setError] = useState<string | null>(null);
   const [agoraData, setAgoraData] = useState<AgoraTokenData | null>(null);
   const [rtmClient, setRtmClient] = useState<RTMClient | null>(null);
-  const [agentJoinError, setAgentJoinError] = useState(false);
+  // Why the agent could not start (from the invite route), shown above the stage.
+  const [agentJoinError, setAgentJoinError] = useState<string | null>(null);
 
   const handleStartConversation = async () => {
     setIsLoading(true);
     setError(null);
-    setAgentJoinError(false);
+    setAgentJoinError(null);
 
     try {
       // 1. Fetch RTC token + channel
@@ -102,14 +103,19 @@ export default function LandingPage() {
         })
           .then(async (res) => {
             if (!res.ok) {
-              setAgentJoinError(true);
+              const body = await res.json().catch(() => ({}));
+              setAgentJoinError(
+                typeof body.error === 'string'
+                  ? body.error
+                  : 'Agent start failed',
+              );
               return null;
             }
             return res.json() as Promise<AgentResponse>;
           })
           .catch((err) => {
             console.error('Failed to start conversation with agent:', err);
-            setAgentJoinError(true);
+            setAgentJoinError('Could not reach the server to start the Guru.');
             return null;
           }),
 
@@ -129,7 +135,11 @@ export default function LandingPage() {
 
       // 3. All dependencies ready — store state and show conversation
       setRtmClient(rtm);
-      setAgoraData({ ...responseData, agentId: agentData?.agent_id });
+      setAgoraData({
+        ...responseData,
+        agentId: agentData?.agent_id,
+        pipeline: agentData?.pipeline,
+      });
       setShowConversation(true);
     } catch (err) {
       setError('The curtains got stuck. Please try starting the show again.');
@@ -153,7 +163,9 @@ export default function LandingPage() {
         // Both are fetched in parallel to stay within the token-expiry grace-period window.
         const [rtcResponse, rtmResponse] = await Promise.all([
           fetch(`/api/generate-agora-token?channel=${channel}&uid=${uid}`),
-          fetch(`/api/generate-agora-token?channel=${channel}&uid=${agoraData.uid}`),
+          fetch(
+            `/api/generate-agora-token?channel=${channel}&uid=${agoraData.uid}`,
+          ),
         ]);
         const [rtcData, rtmData] = await Promise.all([
           rtcResponse.json(),

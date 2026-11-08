@@ -1,5 +1,7 @@
 'use client';
 
+import type { AgentPipeline } from '@/types/conversation';
+
 export type QuickstartAgentMetric = {
   type: string;
   name: string;
@@ -9,13 +11,21 @@ export type QuickstartAgentMetric = {
 
 type QuickstartPipelineMetricsProps = {
   metrics: QuickstartAgentMetric[];
+  pipeline?: AgentPipeline;
 };
 
-const PIPELINE = [
+type PipelineStep = { key: string; label: string; metricTypes: readonly string[] };
+
+const CASCADE: PipelineStep[] = [
   { key: 'stt', label: 'Deepgram STT', metricTypes: ['stt', 'asr'] },
   { key: 'llm', label: 'OpenAI LLM', metricTypes: ['llm', 'mllm'] },
   { key: 'tts', label: 'MiniMax TTS', metricTypes: ['tts'] },
-] as const;
+];
+
+// Gemini Live hears and speaks in one model, so there is a single stage.
+const GEMINI_LIVE: PipelineStep[] = [
+  { key: 'mllm', label: 'Gemini Live', metricTypes: ['mllm', 'llm'] },
+];
 
 function formatMetricName(name: string) {
   return name.replace(/[_-]+/g, ' ');
@@ -23,7 +33,9 @@ function formatMetricName(name: string) {
 
 export function QuickstartPipelineMetrics({
   metrics,
+  pipeline,
 }: QuickstartPipelineMetricsProps) {
+  const steps = pipeline === 'gemini-live' ? GEMINI_LIVE : CASCADE;
   const latestByType = new Map<string, QuickstartAgentMetric>();
   for (const metric of metrics) {
     latestByType.set(metric.type.toLowerCase(), metric);
@@ -34,7 +46,7 @@ export function QuickstartPipelineMetrics({
       <span className="text-sm font-medium leading-6 text-muted-foreground">
         Pipeline
       </span>
-      {PIPELINE.map((step, index) => {
+      {steps.map((step, index) => {
         const metric = step.metricTypes
           .map((type) => latestByType.get(type))
           .find(Boolean);
