@@ -167,7 +167,6 @@ export async function POST(request: NextRequest) {
                 threshold: 0.5,
               },
             },
-            advanced_features: { enable_tools: true },
           }),
         )
       : new Agent({
