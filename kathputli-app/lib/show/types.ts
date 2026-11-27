@@ -26,6 +26,8 @@ export type LiveShowSession = {
   onGesture?: (note: string) => void;
   /** Asks the Guru to teach / react during the kathputli lesson (not shown in the chat). */
   onCoach?: (note: string) => void;
+  /** Resolves after image receipt and the visual question have been sent. */
+  onSeeStage?: (dataUrl: string) => Promise<void>;
   onEnd: () => void;
   viewers: number;
 };

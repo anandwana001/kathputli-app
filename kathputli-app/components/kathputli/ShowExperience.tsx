@@ -13,6 +13,7 @@ import { GuruPanel } from './GuruPanel';
 import { PaperDefs, PaperPanel } from './paper/Paper';
 import { ControlBar, SelfView, StringGuide, useCamera } from './ShowControls';
 import { SiteHeader } from './SiteChrome';
+import { captureStage } from '@/lib/show/capture-stage';
 import { Stage } from './stage/Stage';
 import { LessonCard } from './LessonCard';
 import { useHandTracking } from './useHandTracking';
@@ -63,6 +64,42 @@ export function ShowExperience({
   diagnostics,
   children,
 }: ShowExperienceProps) {
+  const stageContainer = useRef<HTMLDivElement>(null);
+  const seeingRef = useRef(false);
+  const [seeing, setSeeing] = useState(false);
+  const [stagePreview, setStagePreview] = useState<string | null>(null);
+  const [visionMessage, setVisionMessage] = useState('');
+  const seeStage = useCallback(async () => {
+    if (seeingRef.current || !session?.onSeeStage) return;
+    seeingRef.current = true;
+    setSeeing(true);
+    setVisionMessage('Sending the stage to the Guru…');
+    try {
+      const svg = stageContainer.current?.querySelector('svg');
+      if (!svg) throw new Error('The stage is not ready. Please try again.');
+      const image = await captureStage(svg);
+      setStagePreview(image);
+      await session.onSeeStage(image);
+      setVisionMessage('Stage received. Listen to the Guru, or ask about this snapshot.');
+    } catch (error) {
+      setVisionMessage(error instanceof Error ? error.message : 'Could not share the stage. Please try again.');
+    } finally {
+      seeingRef.current = false;
+      setSeeing(false);
+    }
+  }, [session]);
+  const lastVisionQuestion = useRef<string | null>(null);
+  useEffect(() => {
+    if (!session?.onSeeStage || !session.agentConnected) return;
+    const latest = session.messages.filter((message) => message.from === 'you').at(-1);
+    if (!latest || latest.pending || latest.id === lastVisionQuestion.current) return;
+    const text = latest.text.toLowerCase();
+    // Never react to the app's own follow-up question after an image receipt.
+    if (text.includes('snapshot i just shared')) return;
+    if (!/(what (?:do|can|are) you (?:able to )?see|what(?:'s| is) (?:on|in) (?:the )?stage|can you see|describe (?:the |this )?(?:stage|scene)|क्या.*(?:देख|दिख)|(?:kya|kyā).*(?:dekh|dikh))/.test(text)) return;
+    lastVisionQuestion.current = latest.id;
+    void seeStage();
+  }, [session, seeStage]);
   const live = Boolean(session);
   const [handControl, setHandControl] = useState(true);
   const [cameraOn, setCameraOn] = useState(false);
@@ -291,7 +328,7 @@ export function ShowExperience({
             <Toran />
           </div>
           <div className="kp-stage-box flex min-h-0 flex-1 items-center justify-center">
-            <div className="kp-stage-fit">
+            <div className="kp-stage-fit" ref={stageContainer}>
               <Stage
                 live={live}
                 curtainsOpen={curtainsOpen}
@@ -314,6 +351,19 @@ export function ShowExperience({
               />
             </div>
           </div>
+          {session?.onSeeStage && (
+            <div className="flex shrink-0 items-center gap-3 rounded-xl bg-dusk-deep/70 p-2">
+              <button type="button" className="paper-btn px-3 py-2 text-sm disabled:opacity-50" onClick={seeStage} disabled={seeing || !session.agentConnected || !curtainsOpen}>
+                {seeing ? 'Sharing stage…' : 'Guru, what do you see?'}
+              </button>
+              {stagePreview && (
+                // A local data URL of the exact stage image sent to the Guru.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={stagePreview} alt="Stage snapshot shared with the Guru" width={96} height={54} className="rounded-md" />
+              )}
+              <p role="status" className="text-xs text-sand/80">{visionMessage || 'Ask “What do you see?” or share a snapshot. Camera stays local.'}</p>
+            </div>
+          )}
           {live && (
             <div className="shrink-0">
               <LessonCard

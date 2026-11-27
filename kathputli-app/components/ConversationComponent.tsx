@@ -24,6 +24,7 @@ import {
   type AgentTranscription,
 } from 'agora-agent-client-toolkit';
 import type { AgentVisualizerState, IMessageListItem } from 'agora-agent-uikit';
+import { sendStageImage } from '@/lib/show/send-stage-image';
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
 import {
   getCurrentInProgressMessage,
@@ -576,6 +577,7 @@ export default function ConversationComponent({
         micEnabled: isEnabled,
         onToggleMic: handleMicToggle,
         onSendText: handleSendText,
+        onSeeStage: agoraData.pipeline === 'gemini-live' ? (image) => sendStageImage(AgoraVoiceAI.getInstance(), agentUID, image, rtmClient) : undefined,
         onGesture: sendDirection,
         onCoach: sendDirection,
         onEnd: handleEndConversation,

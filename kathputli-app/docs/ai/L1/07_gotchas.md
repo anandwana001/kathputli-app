@@ -84,3 +84,5 @@ Pass `rtmEngine` directly to `AgoraVoiceAI.init`; the nested `rtmConfig` is no l
 
 - [conversation_lifecycle.md](L2/conversation_lifecycle.md) — Start/stop race and lifecycle ownership details.
 - [transcript_pipeline.md](L2/transcript_pipeline.md) — Transcript edge cases and failure surfaces.
+
+Image receipts: Toolkit 2.10 discards `message.info` with zero/missing `turn_id`. Stage-image delivery also observes raw RTM `message.info`/`message.error`, matching the agent publisher and image UUID, so these receipts are not lost. Missing receipts still fail; publishing alone never establishes image delivery.

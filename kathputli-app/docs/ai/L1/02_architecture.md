@@ -101,3 +101,9 @@ Agora Cloud
 
 - [conversation_lifecycle.md](L2/conversation_lifecycle.md) — Detailed bootstrapping and teardown timeline.
 - [transcript_pipeline.md](L2/transcript_pipeline.md) — Event mapping, UID remap, in-progress/completed segmentation.
+
+### Stage vision
+
+During a Gemini Live session, “Guru, what do you see?” captures the current SVG stage as an 800×448 JPEG and previews it. `sendStageImage` sends inline base64 through Agora RTM, waits up to 15 seconds for a matching image receipt, then asks Gemini to describe the snapshot in Hindi. Delivery failures remain visible and can be retried. This is an on-demand stage snapshot; camera frames remain local. Image receipt confirms Agora delivery, not model understanding; validate visual answers in a live session.
+
+Stage vision also captures on completed user questions such as “What do you see?”, “Can you see?”, “Describe the stage”, and Hindi equivalents. The app’s own image question is excluded to avoid loops. JPEG dimensions and quality adapt to keep base64 below 28,000 characters, leaving room under Agora Signaling’s 32 KB message limit. Sending failures retain the SDK error detail.

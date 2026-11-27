@@ -245,3 +245,11 @@ Before finishing a change:
 | fix docs        | Close findings from a docs review or test run                |
 
 The generator and tester live in the [AgoraIO-Community/ai-devkit](https://github.com/AgoraIO-Community/ai-devkit) skill set. See the [progressive disclosure standard](https://github.com/AgoraIO-Community/ai-devkit/blob/main/docs/progressive-disclosure-standard.md) for the full specification.
+
+### Stage vision
+
+During a Gemini Live session, “Guru, what do you see?” captures the current SVG stage as an 800×448 JPEG and previews it. `sendStageImage` sends inline base64 through Agora RTM, waits up to 15 seconds for a matching image receipt, then asks Gemini to describe the snapshot in Hindi. Delivery failures remain visible and can be retried. This is an on-demand stage snapshot; camera frames remain local. Image receipt confirms Agora delivery, not model understanding; validate visual answers in a live session.
+
+Stage vision also captures on completed user questions such as “What do you see?”, “Can you see?”, “Describe the stage”, and Hindi equivalents. The app’s own image question is excluded to avoid loops. JPEG dimensions and quality adapt to keep base64 below 28,000 characters, leaving room under Agora Signaling’s 32 KB message limit. Sending failures retain the SDK error detail.
+
+Image receipts: Toolkit 2.10 discards `message.info` with zero/missing `turn_id`. Stage-image delivery also observes raw RTM `message.info`/`message.error`, matching the agent publisher and image UUID, so these receipts are not lost. Missing receipts still fail; publishing alone never establishes image delivery.
