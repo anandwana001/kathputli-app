@@ -148,7 +148,7 @@ export function GuruPanel({
         <GuruAvatar speaking={status === 'speaking'} />
         <div className="min-w-0">
           <h2 className="font-display text-xl leading-tight text-cream xl:text-2xl">Kathputli Guru</h2>
-          <p className="truncate text-xs text-sand/75">Powered by Gemini Live + Agora</p>
+          <p className="truncate text-xs text-sand/75">Live agent on Agora Conversational AI · Gemini Live</p>
         </div>
         <span
           className={cn(

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import AgoraRTC, {
   useRTCClient,
   useLocalMicrophoneTrack,
@@ -38,16 +38,15 @@ import {
   type ConnectionIssue,
 } from './ConversationErrorCard';
 import { ConnectionStatusPanel } from './ConnectionStatusPanel';
-import {
-  QuickstartPipelineMetrics,
-  type QuickstartAgentMetric,
-} from './QuickstartPipelineMetrics';
+import type { QuickstartAgentMetric } from './QuickstartPipelineMetrics';
 import type { ConversationComponentProps } from '@/types/conversation';
 import type { GuruMessage, GuruStatus } from '@/lib/show/types';
 import { ShowExperience } from './kathputli/ShowExperience';
 import { GESTURE_PREFIX } from '@/lib/show/gesture-script';
 import { LESSON_PREFIX } from '@/lib/show/lesson';
 import { PERFORMANCE_PREFIX } from '@/lib/show/performances';
+import { describeNote, useAgoraFeed } from '@/lib/show/agora-feed';
+import { AgoraLiveStrip } from './kathputli/AgoraLive';
 
 // Stage directions the app sends the Guru; they come back as user turns but are not chat.
 const DIRECTION_PREFIXES = [GESTURE_PREFIX, LESSON_PREFIX, PERFORMANCE_PREFIX];
@@ -136,6 +135,9 @@ export default function ConversationComponent({
   >([]);
   const [agentState, setAgentState] = useState<AgentState | null>(null);
   const [agentMetrics, setAgentMetrics] = useState<QuickstartAgentMetric[]>([]);
+  // What Agora is doing right now, shown in the Agora Live strip under the stage.
+  const { feed: agoraFeed, log: logAgora } = useAgoraFeed();
+  const lastAgentState = useRef<AgentState | null>(null);
   const [connectionIssues, setConnectionIssues] = useState<ConnectionIssue[]>(
     [],
   );
@@ -257,9 +259,22 @@ export default function ConversationComponent({
           setRawTranscript([...t]);
         });
         // Agent state drives the visualizer, independent of RTC audio presence.
-        ai.on(AgoraVoiceAIEvents.AGENT_STATE_CHANGED, (_, event) =>
-          setAgentState(event.state),
-        );
+        ai.on(AgoraVoiceAIEvents.AGENT_STATE_CHANGED, (_, event) => {
+          setAgentState(event.state);
+          if (event.state !== lastAgentState.current) {
+            lastAgentState.current = event.state;
+            const label: Partial<Record<AgentState, string>> = {
+              listening: 'Guru is listening: Agora detects when you speak',
+              thinking: 'Guru is thinking: the model is preparing a reply',
+              speaking: 'Guru is speaking: voice streams back over Agora RTC',
+            };
+            const text = label[event.state];
+            if (text) logAgora('agent', text);
+          }
+        });
+        ai.on(AgoraVoiceAIEvents.AGENT_INTERRUPTED, () => {
+          logAgora('agent', 'You interrupted the Guru: Agora stopped its speech to listen');
+        });
         ai.on(AgoraVoiceAIEvents.AGENT_METRICS, (_, metrics) => {
           setAgentMetrics((prev) => [...prev, metrics].slice(-8));
         });
@@ -401,7 +416,10 @@ export default function ConversationComponent({
   usePublish([localMicrophoneTrack]);
 
   useClientEvent(client, 'user-joined', (user) => {
-    if (user.uid.toString() === agentUID) setIsAgentConnected(true);
+    if (user.uid.toString() === agentUID) {
+      setIsAgentConnected(true);
+      logAgora('rtc', 'Guru joined your Agora RTC channel');
+    }
   });
 
   useClientEvent(client, 'user-left', (user) => {
@@ -418,7 +436,29 @@ export default function ConversationComponent({
 
   useClientEvent(client, 'connection-state-change', (curState) => {
     setConnectionState(curState);
+    logAgora('rtc', `Voice channel ${curState.toLowerCase()}`);
   });
+
+  // Log the agent start once (StrictMode runs effects twice in dev), and the mic once it streams.
+  const loggedStart = useRef(false);
+  useEffect(() => {
+    if (loggedStart.current) return;
+    loggedStart.current = true;
+    logAgora(
+      'convoai',
+      agoraData.agentId
+        ? agoraData.pipeline === 'gemini-live'
+          ? 'Agora Conversational AI started the Guru on Gemini Live (one REST call)'
+          : 'Agora Conversational AI started the Guru (STT → LLM → TTS)'
+        : 'Agora Conversational AI could not start the Guru',
+    );
+  }, [agoraData.agentId, agoraData.pipeline, logAgora]);
+  const loggedMic = useRef(false);
+  useEffect(() => {
+    if (!localMicrophoneTrack || loggedMic.current) return;
+    loggedMic.current = true;
+    logAgora('rtc', 'Your mic is streaming to the Guru over Agora RTC');
+  }, [localMicrophoneTrack, logAgora]);
 
   const connectionSeverity = useMemo<'normal' | 'warning' | 'error'>(() => {
     // RTC transport problems take precedence; otherwise derive severity from captured issues.
@@ -510,9 +550,11 @@ export default function ConversationComponent({
         priority: ChatMessagePriority.INTERRUPTED,
         responseInterruptable: true,
         text,
-      }).catch((error) => console.error('Failed to send text to agent:', error));
+      })
+        .then(() => logAgora('rtm-out', 'Your typed message → Guru over Agora RTM'))
+        .catch((error) => console.error('Failed to send text to agent:', error));
     },
-    [agentUID],
+    [agentUID, logAgora],
   );
 
   // Gesture and lesson notes queue behind whatever the Guru is saying instead of cutting it off.
@@ -529,9 +571,11 @@ export default function ConversationComponent({
         priority: ChatMessagePriority.APPEND,
         responseInterruptable: true,
         text: note,
-      }).catch((error) => console.error('Failed to send stage direction to agent:', error));
+      })
+        .then(() => logAgora('rtm-out', describeNote(note)))
+        .catch((error) => console.error('Failed to send stage direction to agent:', error));
     },
-    [agentUID],
+    [agentUID, logAgora],
   );
 
   // Transcript turns plus local echoes, in time order, shaped for the Guru panel.
@@ -564,6 +608,19 @@ export default function ConversationComponent({
     return items.map(({ id, from, text, pending }) => ({ id, from, text, pending }));
   }, [messageList, currentInProgressMessage, localEchoes, agentUID]);
 
+  // Each finished Guru line arrives as a transcript over Agora RTM.
+  const guruTurns = useMemo(
+    () => guruMessages.filter((m) => m.from === 'guru' && !m.pending).length,
+    [guruMessages],
+  );
+  const loggedTurns = useRef(0);
+  useEffect(() => {
+    while (loggedTurns.current < guruTurns) {
+      loggedTurns.current++;
+      logAgora('rtm-in', 'Guru transcript received over Agora RTM');
+    }
+  }, [guruTurns, logAgora]);
+
   // The puppeteer plus every other human in the channel (the agent is not a viewer).
   const viewers =
     1 + remoteUsers.filter((user) => user.uid.toString() !== agentUID).length;
@@ -577,7 +634,14 @@ export default function ConversationComponent({
         micEnabled: isEnabled,
         onToggleMic: handleMicToggle,
         onSendText: handleSendText,
-        onSeeStage: agoraData.pipeline === 'gemini-live' ? (image) => sendStageImage(AgoraVoiceAI.getInstance(), agentUID, image, rtmClient) : undefined,
+        onSeeStage:
+          agoraData.pipeline === 'gemini-live'
+            ? async (image) => {
+                logAgora('rtm-out', 'Stage snapshot (image) → Guru over Agora RTM');
+                await sendStageImage(AgoraVoiceAI.getInstance(), agentUID, image, rtmClient);
+                logAgora('rtm-in', 'Agora confirmed the image reached the Guru');
+              }
+            : undefined,
         onGesture: sendDirection,
         onCoach: sendDirection,
         onEnd: handleEndConversation,
@@ -589,19 +653,22 @@ export default function ConversationComponent({
           : null
       }
       diagnostics={
-        <>
-          <ConnectionStatusPanel
-            connectionState={connectionState}
-            connectionSeverity={connectionSeverity}
-            connectionIssues={connectionIssues}
-            isOpen={isConnectionDetailsOpen}
-            onToggle={() => setIsConnectionDetailsOpen((open) => !open)}
-          />
-          <QuickstartPipelineMetrics
-            metrics={agentMetrics}
-            pipeline={agoraData.pipeline}
-          />
-        </>
+        <AgoraLiveStrip
+          feed={agoraFeed}
+          connectionState={connectionState}
+          status={GURU_STATUS[visualizerState] ?? 'live'}
+          metrics={agentMetrics}
+          pipeline={agoraData.pipeline}
+          issues={
+            <ConnectionStatusPanel
+              connectionState={connectionState}
+              connectionSeverity={connectionSeverity}
+              connectionIssues={connectionIssues}
+              isOpen={isConnectionDetailsOpen}
+              onToggle={() => setIsConnectionDetailsOpen((open) => !open)}
+            />
+          }
+        />
       }
     >
       {/* Remote users must stay mounted so the agent's audio track plays. */}

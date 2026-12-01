@@ -23,14 +23,19 @@ export function SiteHeader() {
           <Flourish className="hidden h-5 w-16 shrink-0 xl:block" flip />
         </h1>
 
-        <div className="hidden shrink-0 items-center gap-2 rounded-full bg-dusk-deep/80 py-1 pl-3 pr-1.5 ring-1 ring-marigold/40 lg:flex">
-          <span className="text-[11px] text-sand/80">Powered by</span>
+        {/* Agora runs the live agent and every real-time byte; Gemini Live is the Guru's brain. */}
+        <div className="hidden shrink-0 items-center gap-2 rounded-full bg-dusk-deep/80 py-1 pl-3 pr-1.5 ring-1 ring-[#099dfd]/60 lg:flex">
+          <span className="text-[11px] text-sand/80">Real-time AI by</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-cream px-2.5 py-1">
+            <Image src="/agora-logo-rgb-blue.svg" alt="Agora" width={64} height={18} className="h-[18px] w-auto" />
+            <span className="text-[11px] font-semibold text-[#0a2540]">Conversational AI</span>
+          </span>
+          <span className="text-xs text-sand/70" aria-hidden>
+            ×
+          </span>
           <span className="flex items-center gap-1 rounded-full bg-plum px-2.5 py-0.5 text-xs font-semibold text-cream">
             <Sparkles className="h-3.5 w-3.5 text-marigold" aria-hidden />
             Gemini Live
-          </span>
-          <span className="rounded-full bg-cream px-2.5 py-0.5">
-            <Image src="/agora-logo-rgb-blue.svg" alt="Agora" width={56} height={16} className="h-4 w-auto" />
           </span>
         </div>
       </div>

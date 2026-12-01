@@ -392,11 +392,7 @@ export function ShowExperience({
               onToggleCamera={() => setCameraOn((v) => !v)}
               primary={primaryAction}
             />
-            {diagnostics && (
-              <div className="flex flex-wrap items-center gap-2 rounded-full bg-cream/95 px-3 py-1 text-ink shadow-[0_2px_0_rgba(20,3,8,0.5)]">
-                {diagnostics}
-              </div>
-            )}
+            {diagnostics && <div className="flex w-full justify-center">{diagnostics}</div>}
           </div>
         </section>
 

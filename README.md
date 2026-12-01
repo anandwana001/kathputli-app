@@ -1,209 +1,207 @@
-# Agora Conversational AI Next.js Quickstart
+# AI Kathputli – Live Puppet Show
 
-[![Build](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-nextjs/actions/workflows/build-check.yml/badge.svg)](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-nextjs/actions/workflows/build-check.yml)
+A real-time AI puppet show built on **[Agora Conversational AI](https://www.agora.io/en/products/conversational-ai-engine/)**. You work a traditional Rajasthani **kathputli** (string puppet) with your bare hands, while a live AI **Kathputli Guru** teaches you the strings, listens, talks back in Hindi and narrates the show.
+
+**Agora** runs the live voice agent and carries every real-time signal between you and the Guru. **Google Gemini Live** is the Guru's brain. Your hands work the strings: each finger pulls one string on the puppet.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](https://nodejs.org/)
 
-Build a production-style voice agent in minutes with Next.js and the Agora Conversational AI Engine, including voice agent visualizer ([Agent UIKit](https://agoraio-conversational-ai.github.io/agent-uikit/)), live transcript, and real-time pipeline latency via `AGENT_METRICS` ([Agent Toolkit](https://github.com/AgoraIO-Conversational-AI/agent-client-toolkit-ts)).
+<!-- Add a demo GIF or YouTube link here, e.g.
+[![Watch the demo](docs/demo-thumbnail.png)](https://youtu.be/...) -->
 
-## Prerequisites
+## What Agora does here
 
-- [Node.js 22+](https://nodejs.org/en/download/)
-- [pnpm](https://pnpm.io/installation)
-- [Agora CLI](https://github.com/AgoraIO-Community/cli)
+Everything live between you and the Guru runs on Agora. In the app, press **Under the hood** on the **Agora Live** strip under the stage to watch these events as they happen.
 
-## Run It
+| | What Agora handles | Where in this app |
+|---|---|---|
+| **Live voice agent** | Agora Conversational AI starts the Guru with one REST call and runs the live session with Gemini Live for you: no WebSocket to manage, no audio pipeline to build. | `app/api/invite-agent/route.ts` (`agora-agents` SDK, `GeminiLive`) |
+| **Real-time voice** | Your mic streams to the Guru and its voice streams back over Agora RTC (SD-RTN). | `components/ConversationComponent.tsx` |
+| **Turn-taking and interruption** | Agora's voice activity detection decides when you started and stopped talking. Talk over the Guru and it stops to listen. | `turnDetection` in the invite route |
+| **Signals to the Guru** | Every lesson step, gesture and performance cue is a text message over Agora RTM, so the AI knows what your hands are doing without ever seeing your camera. | `sendText` with `[LESSON]`, `[GESTURE]`, `[PERFORMANCE]` notes |
+| **Transcripts and state back** | The Guru's words, and whether it is listening, thinking or speaking, arrive over Agora RTM. They drive the chat panel and the voice orb. | `agora-agent-client-toolkit` |
+| **Images with receipts** | "Guru, what do you see?" sends a stage snapshot over Agora RTM and waits for Agora's delivery receipt. | `lib/show/send-stage-image.ts` |
+| **Swap the brain, keep the app** | The same browser code runs on Gemini Live or on an STT → LLM → TTS pipeline. Only the server config changes. | `NEXT_GEMINI_API_KEY` fallback |
+| **Secure by default** | Short-lived RTC + RTM tokens from your App Certificate, minted on the server. | `app/api/generate-agora-token/route.ts` |
 
-Getting started is quick and easy: install the CLI _(skip if you already have it)_ , scaffold the Next.js quickstart using the Agora CLI, install dependencies, and run.
+## What you can do
 
-1. **Install the Agora CLI and sign in**
-   _(skip if `agora` is already on your PATH)_:
+- **Be the puppeteer.** Raise both hands: your left hand moves the **Raja**, your right hand the **Rani**. Your palm is the *takla* (the wooden control bar), and each finger pulls one string.
+- **Talk to the Guru anytime.** It listens, answers in Hindi, and stops mid-sentence when you interrupt, all over Agora.
+- **Learn from the Guru.** Every show opens with a 7-step lesson. The Guru teaches one finger at a time, out loud, and only moves on when the hand tracker sees you get it right.
+- **Watch the troupe perform.** After the lesson, press a button for an automatic performance: a **Ghoomar dance**, a **Royal greeting**, or a mini story, **"The Lost Jewel"**. The Guru narrates each scene as it happens.
+- **Show the Guru the stage.** Ask *"Guru, what do you see?"* and it looks at a snapshot of the stage and describes it.
+- **Feel the strings.** Glowing threads, coloured by the string they pull, rise from your fingertips on the camera view, and the matching strings on the stage tighten as you pull.
+- **See Agora at work.** The **Agora Live** strip shows the voice connection, signals sent and received, the Guru's state and latency. **Under the hood** opens a live log of every event.
+- **Paper-cut Rajasthani stage.** Hand-cut paper layers, a desert fort at dusk, a marigold toran with painted elephants, and a village audience that claps along.
 
-   macOS and Linux:
+## The string rig
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/AgoraIO/cli/main/install.sh | sh -s -- --add-to-path
-   ```
+| Your hand | String | Puppet part | What it does |
+|---|---|---|---|
+| Palm | the takla itself | whole puppet | move to walk, raise to lift, tilt to sway |
+| Thumb | gold | head | tuck it in to nod, stretch it out to look up |
+| Index / little finger | teal / blue | arms | each raises the arm on its side of the screen |
+| Middle finger | cream | body | curl it to bow, straighten to stand tall |
+| Ring finger | pink | ghera skirt | straighten it to flare the skirt |
 
-   Windows PowerShell:
+Each finger's range is calibrated to your own hand as you play, so a full curl always reads as "slack" and a straight finger as "pulled". Waving, clapping and a namaste are recognised as gestures, and the Guru reacts to them.
 
-   ```powershell
-   irm https://dl.agora.io/cli/install.ps1 | iex
-   ```
+## How it works
 
-   If the Windows install command fails in PowerShell, try running the macOS/Linux command from [Git Bash](https://git-scm.com/downloads/win), then open a new terminal and run `agora --help` to confirm the CLI is on your PATH.
+The key design choice: **the puppets never go through the AI.** Hand tracking and animation run locally at camera speed. Only short notes about what is happening ("the Raja waved", "teach the thumb next") travel to the Guru.
 
-   Then verify and sign in:
+```mermaid
+flowchart LR
+  subgraph browser["Your browser (Next.js)"]
+    cam["Camera"] --> mp["MediaPipe hand tracking<br/>on-device"]
+    mp --> rig["String rig"] --> puppets["Puppets<br/>every frame, no AI"]
+    mp --> checks["Lesson + gesture checks"]
+    mic["Mic"]
+    ui["Guru voice + chat panel"]
+  end
 
-   ```bash
-   agora --help
-   agora login
-   ```
+  subgraph agora["Agora"]
+    rtc["RTC<br/>real-time voice"]
+    rtm["RTM<br/>signals + transcripts"]
+    convo["Conversational AI Engine<br/>turn-taking + interruption"]
+  end
 
-   If `agora --help` is not found after install, close and reopen your terminal, then try again. If it still fails, check that the installer-added Agora CLI location is on your shell `PATH`.
+  api["Next.js API<br/>tokens + invite-agent"]
+  gemini["Gemini Live<br/>the Guru's brain"]
 
-2. **Scaffold and run**
-   `agora init` clones the starter, binds an Agora project, and writes `.env.local`. (replace `my-nextjs-demo` with your own project name):
+  mic --> rtc
+  checks -- "text notes" --> rtm
+  rtc <--> convo
+  rtm <--> convo
+  convo <--> gemini
+  rtc -- "Guru's voice" --> ui
+  rtm -- "transcripts + state" --> ui
+  api -- "one REST call starts the agent" --> convo
 
-   ```bash
-   agora init my-nextjs-demo --template nextjs
-   cd my-nextjs-demo
-   pnpm install
-   pnpm dev
-   ```
+  classDef agoraNode fill:#099dfd,stroke:#0a2540,color:#ffffff
+  class rtc,rtm,convo agoraNode
+```
 
-3. Open [http://localhost:3000](http://localhost:3000) and click **Start conversation**.
+- **Voice:** the browser joins an Agora RTC channel. `app/api/invite-agent` starts an Agora ConvoAI agent in the same channel using the `agora-agents` server SDK's `GeminiLive` MLLM vendor: one speech-to-speech model instead of a speech-to-text → LLM → text-to-speech chain.
+- **Notes to the Guru:** lesson steps, gestures and performance beats are sent with `sendText` over Agora RTM as tagged messages (`[LESSON]`, `[GESTURE]`, `[PERFORMANCE]`). The Guru turns them into speech, and they are hidden from the chat panel. Gemini's input is set to audio **and** text so these notes reach the model.
+- **Hindi:** on Gemini Live the Guru speaks proper Hindi, with a Hindi-only rule in its instructions and a Devanagari greeting.
+- **No key, still runs:** without a Gemini key, the app falls back to the quickstart's Agora-managed speech-to-text → LLM → text-to-speech pipeline (in English).
 
-If the agent does not join or transcripts do not appear, run **`agora project doctor --deep`** to check credentials, feature enablement, network reachability, and local env binding.
+### One lesson step, end to end
 
-### Working from a clone of this repository
+What happens when the Guru is teaching the thumb and you get it right:
 
-Use this path if you already cloned **this** repo (for example to contribute or fork):
+```mermaid
+sequenceDiagram
+  autonumber
+  actor You
+  participant B as Browser (hand tracking)
+  participant A as Agora (RTC + RTM + ConvoAI)
+  participant G as Gemini Live
+
+  You->>B: Tuck your thumb in, then stretch it out (twice)
+  B->>B: Head string slackens, the puppet nods (local, no AI)
+  B->>A: RTM text note: [LESSON] Step 4 of 7, the arm strings
+  A->>G: Note + conversation so far
+  G-->>A: Short spoken reply, in Hindi
+  A-->>You: The Guru's voice over RTC
+  A-->>B: Transcript + agent state over RTM
+  Note over You,A: Talk over the Guru at any point:<br/>Agora's voice detection hears you and stops its speech
+```
+
+## Getting started
+
+### Prerequisites
+
+- [Node.js 22+](https://nodejs.org/en/download/) and [pnpm](https://pnpm.io/installation)
+- An [Agora](https://console.agora.io) project with **Conversational AI** enabled (App ID and App Certificate)
+- A [Google AI Studio](https://aistudio.google.com/apikey) API key for Gemini Live (optional, but needed for the Hindi Guru)
+- A webcam and microphone. Use **Chrome** on `http://localhost:3000`, because browsers only allow camera and mic on secure or localhost origins.
+
+### Run it
 
 ```bash
-git clone https://github.com/AgoraIO-Conversational-AI/agent-quickstart-nextjs.git
-cd agent-quickstart-nextjs
-agora login
-agora project use <your-project>
+git clone https://github.com/anandwana001/kathputli-app.git
+cd kathputli-app
 pnpm install
-agora project env write .env.local
-agora project doctor --deep
+cp env.local.example .env.local
+```
+
+Fill in `.env.local` (see below), then:
+
+```bash
 pnpm dev
 ```
 
-### Deploy to Vercel
+Open [http://localhost:3000](http://localhost:3000), press **Start the Show**, allow the camera and microphone, and raise both hands.
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAgoraIO-Conversational-AI%2Fagent-quickstart-nextjs&project-name=agent-quickstart-nextjs&repository-name=agent-quickstart-nextjs&env=NEXT_PUBLIC_AGORA_APP_ID,NEXT_AGORA_APP_CERTIFICATE&envDescription=Agora%20credentials%20needed%20to%20run%20the%20app&envLink=https%3A%2F%2Fgithub.com%2FAgoraIO-Conversational-AI%2Fagent-quickstart-nextjs%23run-it&demo-title=Agora%20Conversational%20AI%20Next.js%20Quickstart&demo-description=Official%20Next.js%20quickstart%20for%20building%20browser-based%20voice%20AI%20with%20Agora&demo-image=https%3A%2F%2Fraw.githubusercontent.com%2FAgoraIO-Conversational-AI%2Fagent-quickstart-nextjs%2Fmain%2F.github%2Fassets%2FConversation-Ai-Client.gif)
-
-To populate Vercel env vars from your bound Agora project:
-
-```bash
-agora project use <your-project>
-agora project env write .env.local
-rg "^(NEXT_PUBLIC_AGORA_APP_ID|NEXT_AGORA_APP_CERTIFICATE)=" .env.local
-```
-
-Copy those two values into Vercel Project Settings -> Environment Variables.
+**Tip:** with the [Agora CLI](https://github.com/AgoraIO-Community/cli) you can write the Agora values for you: `agora login`, `agora project use <your-project>`, then `agora quickstart env write .`.
 
 ### Environment variables
 
-Defined in [`env.local.example`](env.local.example).
+| Variable | Required | What it is |
+|---|---|---|
+| `NEXT_PUBLIC_AGORA_APP_ID` | yes | Agora App ID |
+| `NEXT_AGORA_APP_CERTIFICATE` | yes | Agora App Certificate (server-side only) |
+| `NEXT_GEMINI_API_KEY` | for Gemini | Google AI Studio API key (server-side only). Without it, the cascade fallback is used. |
+| `NEXT_GEMINI_MODEL` | no | Gemini Live model, default `gemini-3.1-flash-live-preview` |
+| `NEXT_GEMINI_VOICE` | no | Gemini voice, default `Charon` |
+| `NEXT_PUBLIC_MEDIAPIPE_WASM_URL`, `NEXT_PUBLIC_HAND_MODEL_URL` | no | Self-host the hand-tracking runtime and model (for offline booths). By default they load from jsDelivr and Google's model storage. |
 
-| Variable                     | Required | Notes                                                            |
-| ---------------------------- | :------: | ---------------------------------------------------------------- |
-| `NEXT_PUBLIC_AGORA_APP_ID`   |    ✅    | Agora Console → Project → App ID.                                |
-| `NEXT_AGORA_APP_CERTIFICATE` |    ✅    | Agora Console → Project → App Certificate. **Server-side only.** |
-
-The default agent configuration in [`app/api/invite-agent/route.ts`](app/api/invite-agent/route.ts) uses Agora-managed STT, LLM, and TTS, so no extra vendor API keys are required for the base quickstart.
+Never commit `.env.local`. It is already in `.gitignore`.
 
 ## Commands
 
 ```bash
-# Dev
-pnpm dev                # start the Next.js dev server
-
-# Quality
-pnpm run lint           # eslint
-pnpm run typecheck      # tsc --noEmit
-pnpm run doctor         # local prereqs + env binding
-
-# CI / pre-ship
-pnpm run verify:api     # API contract checks
-pnpm run build          # production build
-pnpm run verify         # doctor + lint + typecheck + verify:api + build
+pnpm dev          # local dev server on :3000
+pnpm build        # production build
+pnpm start        # serve the production build (use this when recording demos)
+pnpm run verify   # doctor + lint + typecheck + API contract checks + build
 ```
 
-Run `pnpm run verify` before shipping changes — it covers local prerequisites, lint, type safety, the core API route contracts, and the production build.
+## Project map
 
-## Architecture
+| Path | What lives there |
+|---|---|
+| `app/api/invite-agent/route.ts` | Starts the Guru: Gemini Live MLLM config, Hindi instructions, cascade fallback |
+| `lib/gemini-preflight.ts` | Checks the Gemini key and model with Google before starting the agent |
+| `components/kathputli/ShowExperience.tsx` | The whole single-screen page: hands card, stage, lesson / showtime card, Guru panel |
+| `components/kathputli/stage/`, `puppets/` | SVG stage, rigged Raja and Rani, takla and strings |
+| `lib/hands/` | Hand tracking: landmarker, finger measures, calibration, string rig, gestures, overlay |
+| `lib/show/lesson.ts`, `components/kathputli/useLesson.ts` | The Guru's 7-step kathputli school |
+| `lib/show/performances.ts` | Choreography and narration beats for the automatic performances |
+| `lib/show/send-stage-image.ts` | "Guru, what do you see?" stage snapshots |
+| `components/ConversationComponent.tsx`, `LandingPage.tsx` | Agora RTC/RTM session lifecycle (from the quickstart) |
+| `AGENTS.md`, `docs/ai/` | Deeper notes for contributors and coding agents |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./system-architecture-dark.svg">
-  <img src="./system-architecture.svg" alt="System architecture">
-</picture>
+## Stage vision
 
-The browser fetches a combined RTC + RTM token (`buildTokenWithRtm`) from this app, joins the channel using a single RTC client, and uses RTM as the data channel for transcript, agent state, metrics, and error events. The Conversational AI Engine joins the same channel as the shared agent UID in [`lib/agora.ts`](lib/agora.ts) and runs the STT → LLM → TTS pipeline in Agora Cloud.
+During a Gemini Live session, **"Guru, what do you see?"** captures the current SVG stage as a JPEG and previews it. `sendStageImage` sends the image as inline base64 over Agora RTM and waits up to 15 seconds for a matching image receipt, then asks Gemini to describe the snapshot in Hindi.
+- **Size:** JPEG dimensions and quality adapt to keep the base64 under 28,000 characters, inside Agora Signaling's 32 KB message limit.
+- **Voice trigger:** spoken questions like "What do you see?" or "Describe the stage" (and Hindi equivalents) also trigger a snapshot.
+- **Privacy:** this sends a stage snapshot only on demand. Camera frames never leave the browser.
 
-## What You Get
-
-- browser voice client built with Next.js App Router
-- RTC audio plus RTM transcript and state events
-- server routes for token generation, invite, and stop
-- [`AgentVisualizer`](https://agoraio-conversational-ai.github.io/agent-uikit/) for agent state and a built-in transcript panel for live turns
-- per-stage latency header driven by `AGENT_METRICS`
-- Agora-managed default STT, LLM, and TTS configuration
-
-## How It Works
-
-1. The browser requests an RTC + RTM token from `/api/generate-agora-token`.
-2. The backend invites an Agora cloud agent with `/api/invite-agent`.
-3. The browser joins the channel and publishes mic audio.
-4. The client receives transcript, agent state, and `AGENT_METRICS` (per-stage latency) events over RTM.
-5. On end, the client calls `/api/stop-conversation`, logs out RTM, and unmounts the call view so Agora React hooks clean up RTC publish/join and the local microphone track.
-
-## Optional BYOK
-
-The base `.env.local` contract contains only Agora credentials. If you are migrating from a supported provider, uncomment the matching snippet in [`app/api/invite-agent/route.ts`](app/api/invite-agent/route.ts) and add its variables to your local environment.
-
-```bash
-# Deepgram STT
-NEXT_DEEPGRAM_API_KEY=...
-
-# OpenAI-compatible LLM
-NEXT_LLM_URL=https://api.openai.com/v1/chat/completions
-NEXT_LLM_API_KEY=...
-
-# ElevenLabs TTS
-NEXT_ELEVENLABS_API_KEY=...
-NEXT_ELEVENLABS_VOICE_ID=...
-```
-
-## Repo Map
-
-- `app/api/generate-agora-token/route.ts` — issues RTC + RTM tokens
-- `app/api/invite-agent/route.ts` — starts the agent session and configures the pipeline
-- `app/api/stop-conversation/route.ts` — stops the agent session
-- `components/LandingPage.tsx` — entry point: token fetch, RTM login, conversation lifecycle
-- `components/ConversationComponent.tsx` — RTC client, transcript state, `AGENT_METRICS`, mic release
-- `components/QuickstartConversationLayout.tsx` — in-call header, transcript rail, controls dock
-- `components/QuickstartPipelineMetrics.tsx` — per-stage latency chips in the header
-- `components/QuickstartTranscriptPanel.tsx` — live transcript rail
-- `components/QuickstartPreCallCard.tsx` — pre-call hero card
-- `lib/chat-completions.ts` — server-side custom LLM SSE handler used by the chat completions route
-- `lib/conversation.ts` — transcript normalization and visualizer state mapping
-- `AGENTS.md` — primary agent-facing guide
+A receipt confirms Agora delivered the image, not that the model understood it, so check visual answers in a live session.
 
 ## Troubleshooting
 
-- **Agent does not join or transcripts are missing:** run `agora project doctor --deep`.
-- **`pnpm run doctor` fails:** run `agora project env write .env.local`, then retry.
-- **Manual clone / env values:** `agora project use <your-project>` then `agora project env write .env.local`.
-- **RTM login fails:** keep [`app/api/generate-agora-token/route.ts`](app/api/generate-agora-token/route.ts) on `RtcTokenBuilder.buildTokenWithRtm` — RTC-only tokens will not satisfy `rtm.login`.
-- **Transcript speakers inverted:** check the `uid === "0"` remap in [`components/ConversationComponent.tsx`](components/ConversationComponent.tsx).
-- **Agent never appears in channel:** ensure the shared agent UID in [`lib/agora.ts`](lib/agora.ts) is used by both the client and invite route.
+- **The Guru never speaks, or you see "Conversation AI Engine Error".** Usually Google is rejecting the Gemini key or model. The app checks this before starting and shows the reason above the stage. Create a new key in Google AI Studio, or set `NEXT_GEMINI_MODEL` to a Live model your key can use.
+- **"Camera blocked" or no hands tracked.** Allow camera access, open the app on `http://localhost:3000` in Chrome, use even lighting, and hold your hands about an arm's length from the camera, palms facing it.
+- **A finger feels too sensitive or sluggish.** Open and close your hands a few times so the per-finger calibration learns your range, and watch that string's bar in the String guide.
+- **Agent does not join, or no transcripts.** Run `agora project doctor --deep` to check credentials, the Conversational AI feature and the env binding.
 
-## More Docs
+## Built with
 
-- [docs/ai/L0_repo_card.md](./docs/ai/L0_repo_card.md)
-- [docs/ai/RECIPE.md](./docs/ai/RECIPE.md)
-- [AGENTS.md](./AGENTS.md)
+- **[Agora Conversational AI Engine](https://docs.agora.io/en/conversational-ai/overview/product-overview)**: the real-time platform under the whole experience. The live agent runs on the [`agora-agents`](https://www.npmjs.com/package/agora-agents) server SDK, with Agora RTC for voice, Agora RTM (Signaling) for data, and [`agora-agent-client-toolkit`](https://www.npmjs.com/package/agora-agent-client-toolkit) in the browser.
+- [Google Gemini Live](https://docs.agora.io/en/conversational-ai/models/mllm/gemini) through Agora's MLLM pipeline
+- [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) (`@mediapipe/tasks-vision`)
+- Next.js 16, React 19, Tailwind CSS
+- Fonts: Rozha One, Yatra One and Baloo 2 (Google Fonts)
 
-## Contributing
-
-Pull requests welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup and conventions.
-
-## Security
-
-Please do **not** open public issues for security reports. Email security@agora.io with details and reproduction steps.
+It is built on Agora's official [`agent-quickstart-nextjs`](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-nextjs), which provides the session, token and transcript foundation.
 
 ## License
 
-Released under the [MIT License](./LICENSE).
-
-### Stage vision
-
-During a Gemini Live session, “Guru, what do you see?” captures the current SVG stage as an 800×448 JPEG and previews it. `sendStageImage` sends inline base64 through Agora RTM, waits up to 15 seconds for a matching image receipt, then asks Gemini to describe the snapshot in Hindi. Delivery failures remain visible and can be retried. This is an on-demand stage snapshot; camera frames remain local. Image receipt confirms Agora delivery, not model understanding; validate visual answers in a live session.
-
-Stage vision also captures on completed user questions such as “What do you see?”, “Can you see?”, “Describe the stage”, and Hindi equivalents. The app’s own image question is excluded to avoid loops. JPEG dimensions and quality adapt to keep base64 below 28,000 characters, leaving room under Agora Signaling’s 32 KB message limit. Sending failures retain the SDK error detail.
-
-Image receipts: Toolkit 2.10 discards `message.info` with zero/missing `turn_id`. Stage-image delivery also observes raw RTM `message.info`/`message.error`, matching the agent publisher and image UUID, so these receipts are not lost. Missing receipts still fail; publishing alone never establishes image delivery.
+Released under the [MIT License](./LICENSE). Please keep the original quickstart's copyright notice when you reuse this code.
